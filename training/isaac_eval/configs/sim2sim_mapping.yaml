@@ -1,0 +1,42 @@
+# Sim2Sim Transfer Mapping Configuration
+# This file defines how to map between PufferLib and IsaacLab
+
+# Framework settings
+source_framework: pufferlib
+target_framework: isaaclab
+
+# Observation mapping
+observation:
+  # Direct mapping for Cartpole (indices match)
+  mapping_type: direct
+  source_indices: [0, 1, 2, 3]
+  target_indices: [0, 1, 2, 3]
+
+  # Normalization (updated from training)
+  normalize: true
+  normalization_params:
+    mean: [0.0, 0.0, 0.0, 0.0]
+    std: [1.0, 1.0, 1.0, 1.0]
+
+# Action mapping
+action:
+  # Scale from normalized [-1, 1] to physics units
+  mapping_type: linear_scale
+  source_range: [-1.0, 1.0]
+  target_range: [-100.0, 100.0]
+  scale_factor: 100.0
+
+# Validation settings
+validation:
+  num_episodes: 100
+  max_steps_per_episode: 500
+  success_threshold: 195  # Cartpole success criterion
+  render: false
+  device: cuda:0
+
+# Metrics to track
+metrics:
+  - success_rate
+  - mean_reward
+  - mean_episode_length
+  - sim2sim_gap

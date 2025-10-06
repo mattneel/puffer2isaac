@@ -1,0 +1,12 @@
+[project]
+name = "cartpole-isaac"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "torch>=2.7.0",
+    "gymnasium>=0.29.0",
+    "numpy>=1.24.0"
+]
+
+# Note: IsaacLab and Isaac Sim need to be installed separately
+# following NVIDIA's installation guide

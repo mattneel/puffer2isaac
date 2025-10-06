@@ -1,0 +1,217 @@
+min_version = "2024.9.5"
+
+[tools]
+python = "3.11"  # Isaac Sim 5.x → Python 3.11
+uv = "latest"
+
+[env]
+PROJECT_NAME = "{{ config_root | basename }}"
+# Auto-create & auto-activate project venv with uv (includes pip/setuptools/wheel)
+_.python.venv = { path = ".venv", create = true, uv_create_args = ["--seed"] }
+
+# -------- Initial Setup --------
+[tasks.setup]
+description = "Complete one-time setup for the monorepo"
+run = [
+  "mise run deps-core",
+  "mise run deps-isaac",
+  "mise run deps-workspace",
+  "echo '✅ Setup complete! Run: mise run test-cartpole'"
+]
+run_windows = [
+  "mise run deps-core",
+  "mise run deps-isaac",
+  "mise run deps-workspace",
+  "echo Setup complete! Run: mise run test-cartpole"
+]
+
+[tasks.deps-core]
+description = "Install core dependencies (PyTorch, PufferLib, etc.)"
+run = [
+  "uv pip install --upgrade pip",
+  # CUDA 12.8 build of PyTorch 2.7.0
+  "uv pip install torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cu128",
+  # Core dependencies
+  "uv pip install pufferlib gymnasium numpy pyyaml matplotlib onnx",
+  # Fix numpy version for compatibility
+  "uv pip install 'numpy<2.0'"
+]
+run_windows = [
+  "uv pip install --upgrade pip",
+  "uv pip install torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cu128",
+  "uv pip install pufferlib gymnasium numpy pyyaml matplotlib onnx",
+  "uv pip install \"numpy<2.0\""
+]
+
+[tasks.deps-isaac]
+description = "Install Isaac Sim (optional, large download)"
+run = [
+  "echo 'Installing Isaac Sim 5.0 (this is a large download ~10GB)...'",
+  "uv pip install 'isaacsim[all,extscache]==5.0.0' --extra-index-url https://pypi.nvidia.com || echo 'Isaac Sim installation failed (optional). Continuing...'"
+]
+run_windows = [
+  "echo Installing Isaac Sim 5.0 - this is a large download",
+  "uv pip install \"isaacsim[all,extscache]==5.0.0\" --extra-index-url https://pypi.nvidia.com || echo Isaac Sim installation failed. Continuing..."
+]
+
+[tasks.deps-workspace]
+description = "Install workspace packages in editable mode"
+run = [
+  # First ensure all __init__.py files exist
+  "touch libs/common/src/common/policies/__init__.py libs/common/src/common/wrappers/__init__.py",
+  "touch libs/adapters/src/adapters/__init__.py",
+  "touch envs/cartpole_puffer/src/cartpole_puffer/__init__.py",
+  "touch envs/cartpole_isaac/src/cartpole_isaac/__init__.py",
+  # Add __init__.py for scripts
+  "touch training/isaac_eval/scripts/__init__.py training/puffer_train/scripts/__init__.py",
+  # Install in editable mode
+  "uv pip install -e libs/common -e libs/adapters",
+  "uv pip install -e envs/cartpole_puffer -e envs/cartpole_isaac",
+  "uv pip install -e training/puffer_train -e training/isaac_eval"
+]
+run_windows = [
+  # Windows: Create files using Python
+  "python -c \"from pathlib import Path; dirs = ['libs/common/src/common/policies', 'libs/common/src/common/wrappers', 'libs/adapters/src/adapters', 'envs/cartpole_puffer/src/cartpole_puffer', 'envs/cartpole_isaac/src/cartpole_isaac', 'training/isaac_eval/scripts', 'training/puffer_train/scripts']; [Path(d).mkdir(parents=True, exist_ok=True) for d in dirs]; [Path(d + '/__init__.py').touch() for d in dirs]\"",
+  # Install in editable mode
+  "uv pip install -e libs/common -e libs/adapters",
+  "uv pip install -e envs/cartpole_puffer -e envs/cartpole_isaac",
+  "uv pip install -e training/puffer_train -e training/isaac_eval"
+]
+
+# -------- Isaac Sim Tasks --------
+[tasks.sim]
+description = "Run Isaac Sim (see --help for args)"
+run = "isaacsim"
+run_windows = "isaacsim"
+
+[tasks.sim-full]
+description = "Run Isaac Sim full experience"
+run = "isaacsim isaacsim.exp.full.kit"
+run_windows = "isaacsim isaacsim.exp.full.kit"
+
+[tasks.sim-tls]
+description = "Isaac Sim with extra TLS + preloaded libgomp (Linux only)"
+run = [
+  """bash -lc 'export GLIBC_TUNABLES=glibc.rtld.optional_static_tls=2048; \
+LD_PRELOAD="$(python - <<PY
+import os,glob,torch
+print(glob.glob(os.path.join(torch.__path__[0], "lib", "libgomp-*.so.1"))[0])
+PY
+)"; exec isaacsim'"""
+]
+run_windows = "echo TLS workaround not needed on Windows && isaacsim"
+
+# -------- Isaac Lab Tasks --------
+[tasks.lab-clone]
+description = "Clone Isaac Lab"
+run = "git clone https://github.com/isaac-sim/IsaacLab.git"
+run_windows = "git clone https://github.com/isaac-sim/IsaacLab.git"
+
+[tasks.lab-install]
+description = "Install Isaac Lab extensions/frameworks"
+run = "./isaaclab.sh --install"
+run_windows = "isaaclab.bat --install"
+dir = "IsaacLab"
+
+[tasks.lab-install-rsl]
+description = "Install RSL-RL framework for fast training"
+run = "./isaaclab.sh --install rsl_rl"
+run_windows = "isaaclab.bat --install rsl_rl"
+dir = "IsaacLab"
+
+[tasks.lab-tutorial]
+description = "Run the empty sim tutorial"
+run = "python scripts/tutorials/00_sim/create_empty.py"
+run_windows = "python scripts\\tutorials\\00_sim\\create_empty.py"
+dir = "IsaacLab"
+
+# -------- Testing --------
+[tasks.test-cartpole]
+description = "Test CartPole environment in IsaacLab"
+run = "./IsaacLab/isaaclab.sh -p test_cartpole_simple.py --num_envs 4 --headless"
+run_windows = "IsaacLab\\isaaclab.bat -p test_cartpole_simple.py --num_envs 4 --headless"
+
+[tasks.test-sim2sim]
+description = "Test sim2sim pipeline with exported policy"
+run = "./IsaacLab/isaaclab.sh -p test_sim2sim.py --num_envs 4 --headless"
+run_windows = "IsaacLab\\isaaclab.bat -p test_sim2sim.py --num_envs 4 --headless"
+
+[tasks.test-cuda]
+description = "Test PyTorch CUDA installation"
+run = "python -c \"import torch; print(f'PyTorch: {torch.__version__}'); print(f'CUDA: {torch.cuda.is_available()}'); print(f'Device: {torch.cuda.get_device_name(0) if torch.cuda.is_available() else \"CPU\"}')\""
+run_windows = "python -c \"import torch; print('PyTorch:', torch.__version__); print('CUDA:', torch.cuda.is_available()); device = torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'; print('Device:', device)\""
+
+# -------- PufferLib Training --------
+[tasks.train-puffer]
+description = "Train policy in PufferLib (full training)"
+run = "python training/puffer_train/scripts/train.py --task cartpole"
+run_windows = "python training\\puffer_train\\scripts\\train.py --task cartpole"
+
+[tasks.train-quick]
+description = "Quick training (100 iterations for testing)"
+run = "python training/puffer_train/scripts/train.py --task cartpole --config training/puffer_train/configs/cartpole_quick.yaml"
+run_windows = "python training\\puffer_train\\scripts\\train.py --task cartpole --config training\\puffer_train\\configs\\cartpole_quick.yaml"
+
+[tasks.export]
+description = "Export trained policy for sim2sim transfer"
+run = "python training/puffer_train/scripts/export_policy.py"
+run_windows = "python training\\puffer_train\\scripts\\export_policy.py"
+
+# -------- IsaacLab Evaluation --------
+[tasks.eval-isaac]
+description = "Evaluate PufferLib policy in IsaacLab"
+run = "python training/isaac_eval/scripts/play.py --checkpoint training/puffer_train/logs/checkpoint_final.pt"
+run_windows = "python training\\isaac_eval\\scripts\\play.py --checkpoint training\\puffer_train\\logs\\checkpoint_final.pt"
+
+[tasks.play]
+description = "Visualize Puffer policy in IsaacLab (with rendering)"
+run = "./IsaacLab/isaaclab.sh -p play_puffer_policy.py --num_envs 1 --real-time"
+run_windows = "IsaacLab\\isaaclab.bat -p play_puffer_policy.py --num_envs 1 --real-time"
+
+[tasks.play-headless]
+description = "Play Puffer policy in headless mode for testing"
+run = "./IsaacLab/isaaclab.sh -p play_puffer_policy.py --num_envs 4 --headless"
+run_windows = "IsaacLab\\isaaclab.bat -p play_puffer_policy.py --num_envs 4 --headless"
+
+[tasks.play-video]
+description = "Record video of Puffer policy playing in IsaacLab"
+run = "./IsaacLab/isaaclab.sh -p play_puffer_policy.py --num_envs 1 --video --video_length 500 --headless"
+run_windows = "IsaacLab\\isaaclab.bat -p play_puffer_policy.py --num_envs 1 --video --video_length 500 --headless"
+
+[tasks.train-isaac]
+description = "Train Cartpole in IsaacLab with RSL-RL"
+run = "./isaaclab.sh -p scripts/reinforcement_learning/rsl_rl/train.py --task=Isaac-Cartpole-v0 --headless"
+run_windows = "isaaclab.bat -p scripts\\reinforcement_learning\\rsl_rl\\train.py --task=Isaac-Cartpole-v0 --headless"
+dir = "IsaacLab"
+
+# -------- Full Pipeline --------
+[tasks.sim2sim]
+description = "Complete sim2sim pipeline: train → export → evaluate"
+run = [
+  "echo '🚀 Starting sim2sim transfer pipeline...'",
+  "mise run train-quick",
+  "mise run export",
+  "mise run eval-isaac",
+  "echo '✅ Sim2sim pipeline complete!'"
+]
+run_windows = [
+  "echo Starting sim2sim transfer pipeline...",
+  "mise run train-quick",
+  "mise run export",
+  "mise run eval-isaac",
+  "echo Sim2sim pipeline complete!"
+]
+
+[tasks.clean]
+description = "Clean up logs and checkpoints"
+run = [
+  "rm -rf training/*/logs",
+  "rm -rf logs",
+  "echo 'Cleaned up logs and checkpoints'"
+]
+run_windows = [
+  "cmd /c rmdir /s /q training\\puffer_train\\logs 2>NUL",
+  "cmd /c rmdir /s /q training\\isaac_eval\\logs 2>NUL",
+  "cmd /c rmdir /s /q logs 2>NUL",
+  "echo Cleaned up logs and checkpoints"
+]

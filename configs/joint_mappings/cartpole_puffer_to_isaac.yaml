@@ -1,0 +1,41 @@
+# Cartpole PufferLib to IsaacLab Mapping Configuration
+# Maps observations and actions between the two simulators
+
+# Observation space mapping
+# Cartpole observations: [pole_angle, pole_angular_vel, cart_pos, cart_vel]
+puffer_indices: [0, 1, 2, 3]  # Order in PufferLib
+isaac_indices: [0, 1, 2, 3]   # Order in IsaacLab (same for Cartpole)
+
+# Normalization parameters (will be filled by training)
+normalization:
+  mean: [0.0, 0.0, 0.0, 0.0]
+  std: [1.0, 1.0, 1.0, 1.0]
+
+# Action space configuration
+action_space:
+  puffer:
+    type: continuous
+    shape: [1]
+    range: [-1.0, 1.0]  # Normalized action
+
+  isaac:
+    type: continuous
+    shape: [1]
+    range: [-100.0, 100.0]  # Force in Newtons
+
+  # Scaling from normalized to physical units
+  scale_factor: 100.0
+
+# Physics parameters for validation
+physics:
+  cart_mass: 1.0        # kg
+  pole_mass: 0.1        # kg
+  pole_length: 0.5      # m
+  gravity: 9.81         # m/s^2
+  friction: 0.0001      # friction coefficient
+  timestep: 0.02        # seconds
+
+# Success criteria
+success:
+  episode_length_threshold: 195  # Steps to consider solved
+  success_rate_target: 0.8       # 80% success rate

@@ -1,0 +1,21 @@
+[project]
+name = "rl-sim2sim-monorepo"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "pink>=0.8.0"  # Required for IsaacLab pick_place tasks
+]
+
+[tool.uv.workspace]
+members = [
+    "libs/*",
+    "envs/*",
+    "training/*"
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.5",
+    "mypy>=1.0"
+]

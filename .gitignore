@@ -1,0 +1,82 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.hypothesis/
+
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# mise
+.mise/
+.mise.local.toml
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs and outputs
+logs/
+*.log
+training/*/logs/
+checkpoints/
+exports/
+videos/
+*.onnx
+*.pt
+*.pth
+*.ckpt
+
+# IsaacLab
+IsaacLab/
+_isaac_sim/
+*.usd
+*.usda
+*.usdc
+
+# Isaac Sim
+omni/
+*.kit
+carb_settings.json
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+.cache/
+
+# Test outputs
+/tmp/
+test_output.txt
+sim2sim_output.txt
+isaac_assets/
+
+# Documentation builds
+docs/_build/
+*.rst~
+
+# OS specific
+Thumbs.db
+.directory
+
+# Project specific
+setup.ps1
+setup.bat

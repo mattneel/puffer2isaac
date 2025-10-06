@@ -1,0 +1,27 @@
+# Quick training configuration for testing
+task: cartpole
+num_envs: 8
+num_iterations: 100  # Quick test
+rollout_length: 64
+learning_rate: 0.0003
+num_epochs: 2
+device: cpu  # Use CPU for compatibility
+seed: 42
+log_dir: logs
+
+# PPO specific
+gamma: 0.99
+gae_lambda: 0.95
+clip_range: 0.2
+value_loss_coef: 0.5
+entropy_coef: 0.01
+max_grad_norm: 0.5
+
+# Observation normalization
+normalize_obs: true
+normalize_rewards: false
+
+# Logging
+log_interval: 10
+save_interval: 50
+eval_episodes: 5

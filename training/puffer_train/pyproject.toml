@@ -1,0 +1,16 @@
+[project]
+name = "puffer-train"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "cartpole-puffer",
+    "common",
+    "pufferlib>=0.6.0",
+    "torch>=2.4.0",
+    "wandb>=0.15.0",
+    "pyyaml>=6.0"
+]
+
+[tool.uv.sources]
+cartpole-puffer = { workspace = true }
+common = { workspace = true }
