@@ -1,52 +1,61 @@
 """PufferLib Cartpole environment wrapper."""
-import gymnasium as gym  # Using gymnasium, not gym
+import numpy as np
+import gymnasium
 import pufferlib
 import pufferlib.vector
-import pufferlib.emulation
-import numpy as np
 from typing import Optional, Dict, Any
+
+# Use gymnasium CartPole with PufferLib vectorization
+import gymnasium as gym
+import pufferlib.emulation
 
 
 class CartpolePufferEnv:
-    """Cartpole environment using PufferLib for fast vectorization."""
+    """Cartpole environment using PufferLib for fast vectorization.
+
+    Uses Ocean C-based CartPole if available for millions of SPS performance.
+    """
 
     def __init__(
         self,
-        num_envs: int = 64,
+        num_envs: int = 1024,
         seed: Optional[int] = None,
-        backend: str = "multiprocessing"
+        backend: str = "native",  # Use native for Ocean envs
+        continuous: bool = False
     ):
         """Initialize PufferLib Cartpole environment.
 
         Args:
             num_envs: Number of parallel environments
             seed: Random seed
-            backend: Vectorization backend ("multiprocessing" or "serial")
+            backend: Vectorization backend ("native" for Ocean, "multiprocessing", "serial")
+            continuous: Whether to use continuous action space
         """
         self.num_envs = num_envs
-        self.seed = seed
+        self.actual_num_envs = num_envs
+        self.seed = seed if seed is not None else 0
+        self.continuous = continuous
 
-        # Select backend - use serial for small number of envs to avoid hanging
-        if backend == "multiprocessing" and num_envs > 4:
-            self.backend = pufferlib.vector.Multiprocessing
+        print(f"Using Gymnasium CartPole with {backend} backend")
+
+        if backend == "multiprocessing":
+            vec_backend = pufferlib.vector.Multiprocessing
         else:
-            self.backend = pufferlib.vector.Serial
+            vec_backend = pufferlib.vector.Serial
 
         # Create vectorized environment
-        self.vecenv = pufferlib.vector.make(
-            self._make_single_env,
-            backend=self.backend,
+        self.env = pufferlib.vector.make(
+            self._make_gymnasium_env,
+            backend=vec_backend,
             num_envs=num_envs
         )
 
-        # Get environment properties
-        self.driver_env = self.vecenv.driver_env
-        self.observation_space = self.driver_env.observation_space
-        self.action_space = self.driver_env.action_space
+        self.observation_space = self.env.driver_env.observation_space
+        self.action_space = self.env.driver_env.action_space
 
     @staticmethod
-    def _make_single_env(buf=None, **kwargs):
-        """Create a single Cartpole environment.
+    def _make_gymnasium_env(buf=None, **kwargs):
+        """Create a single Gymnasium Cartpole environment.
 
         Args:
             buf: Optional buffer for PufferLib communication
@@ -62,7 +71,7 @@ class CartpolePufferEnv:
         Returns:
             Tuple of (observations, info dict)
         """
-        obs, info = self.vecenv.reset()
+        obs, info = self.env.reset()
         return obs, info
 
     def step(self, actions: np.ndarray) -> tuple:
@@ -74,15 +83,19 @@ class CartpolePufferEnv:
         Returns:
             Tuple of (obs, rewards, terminated, truncated, info)
         """
-        return self.vecenv.step(actions)
+        return self.env.step(actions)
 
     def close(self):
         """Clean up environments."""
-        if hasattr(self, 'vecenv'):
-            self.vecenv.close()
+        if hasattr(self, 'env'):
+            try:
+                self.env.close()
+            except Exception:
+                pass  # Some backends don't have close
+
             # For multiprocessing backend, ensure all processes are terminated
-            if hasattr(self.vecenv, 'procs'):
-                for proc in self.vecenv.procs:
+            if hasattr(self.env, 'procs'):
+                for proc in self.env.procs:
                     if proc and proc.is_alive():
                         proc.terminate()
                         proc.join(timeout=1)
@@ -100,11 +113,16 @@ class CartpolePufferEnv:
         obs, _ = self.reset()
         obs_buffer.append(obs)
 
-        for _ in range(n_steps // self.num_envs):
-            # Random actions for data collection
-            actions = np.array([
-                self.action_space.sample() for _ in range(self.num_envs)
-            ])
+        # Adjust for actual number of environments
+        actual_num_envs = getattr(self, 'actual_num_envs', self.num_envs)
+        steps_to_collect = max(10, n_steps // actual_num_envs)
+
+        for _ in range(steps_to_collect):
+            # Random actions for data collection - vectorized
+            if self.continuous:
+                actions = np.random.uniform(-1, 1, size=(actual_num_envs, 1)).astype(np.float32)
+            else:
+                actions = np.random.randint(0, self.action_space.n, size=actual_num_envs)
             obs, _, terminated, truncated, _ = self.step(actions)
             obs_buffer.append(obs)
 

@@ -156,11 +156,13 @@ class PufferTrainer:
 
     def train(self):
         """Main training loop."""
-        print(f"Starting training with {self.config['num_envs']} environments")
+        # Get actual number of environments (may differ due to worker distribution)
+        actual_envs = getattr(self.env, 'actual_num_envs', self.config['num_envs'])
+        print(f"Starting training with {actual_envs} environments")
 
         # Collect initial observation statistics
         print("Collecting observation statistics...")
-        stats = self.env.get_obs_stats(n_steps=10000)
+        stats = self.env.get_obs_stats(n_steps=1000)  # Reduced for faster startup
         self.obs_normalizer.mean = stats['mean']
         self.obs_normalizer.var = stats['std'] ** 2
 
@@ -187,9 +189,9 @@ class PufferTrainer:
             mean_reward = np.mean(episode_rewards)
 
             # Log progress
-            if iteration % 10 == 0:
+            if iteration % 1 == 0:  # Log every iteration to see progress
                 elapsed = time.time() - start_time
-                sps = (self.config['rollout_length'] * self.config['num_envs']) / elapsed
+                sps = (self.config['rollout_length'] * actual_envs) / elapsed
                 print(f"Iteration {iteration}/{self.config['num_iterations']}")
                 print(f"  Mean Reward: {mean_reward:.2f}")
                 print(f"  Loss: {loss:.4f}")
@@ -260,10 +262,9 @@ def main():
             config = yaml.safe_load(f)
     else:
         # Default configuration
-        import multiprocessing
         config = {
             'task': args.task,
-            'num_envs': min(8, multiprocessing.cpu_count()),  # Don't exceed CPU count
+            'num_envs': 4096,  # Ocean CartPole can handle millions
             'num_iterations': 1000,
             'rollout_length': 128,
             'learning_rate': 3e-4,

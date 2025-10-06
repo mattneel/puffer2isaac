@@ -1,6 +1,6 @@
 # Quick training configuration for testing
 task: cartpole
-num_envs: 8
+num_envs: 512  # Still fast but lower memory for quick tests
 num_iterations: 100  # Quick test
 rollout_length: 64
 learning_rate: 0.0003
