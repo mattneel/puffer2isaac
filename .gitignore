@@ -78,5 +78,4 @@ Thumbs.db
 .directory
 
 # Project specific
-setup.ps1
-setup.bat
+# Keep setup scripts in repo
